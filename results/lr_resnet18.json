@@ -1,0 +1,14 @@
+{
+  "model": "lr",
+  "features": "resnet18",
+  "best_param": 0.001,
+  "cv_mAP": 0.5513350412962945,
+  "test_raw": {
+    "mAP": 0.526,
+    "mean_F1": 0.513
+  },
+  "test_smoothed": {
+    "mAP": 0.591,
+    "mean_F1": 0.563
+  }
+}
