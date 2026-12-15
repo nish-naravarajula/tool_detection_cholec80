@@ -1,0 +1,14 @@
+{
+  "model": "rf",
+  "features": "hog_color",
+  "best_param": 20,
+  "cv_mAP": 0.37377581292579054,
+  "test_raw": {
+    "mAP": 0.312,
+    "mean_F1": 0.349
+  },
+  "test_smoothed": {
+    "mAP": 0.33,
+    "mean_F1": 0.361
+  }
+}

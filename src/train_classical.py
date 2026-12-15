@@ -26,13 +26,11 @@ GRIDS = {
 }
 
 
-def make_model(name, param):
+def make_model(name, param, jobs=-1):
     if name == "lr":
         clf = LogisticRegression(C=param, class_weight="balanced", max_iter=2000)
-        jobs = -1
     elif name == "svm":
         clf = LinearSVC(C=param, class_weight="balanced", max_iter=5000)
-        jobs = -1
     elif name == "rf":
         clf = RandomForestClassifier(n_estimators=100, max_depth=param, max_features="sqrt",
                                      class_weight="balanced_subsample", n_jobs=-1, random_state=0)
@@ -66,7 +64,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="lr", choices=list(GRIDS))
     parser.add_argument("--features", default="resnet18", choices=["resnet18", "hog_color"])
+    parser.add_argument("--jobs", type=int, default=-1)
+    parser.add_argument("--grid", type=float, nargs="+", default=None)
     args = parser.parse_args()
+    grid = args.grid or GRIDS[args.model]
+    if args.model == "rf":
+        grid = [int(g) for g in grid]
 
     labels, X_all = load(args.features)
     train = labels[labels.split == "train"]
@@ -79,13 +82,13 @@ if __name__ == "__main__":
 
     cv_rows = []
     best = None
-    for param in GRIDS[args.model]:
+    for param in grid:
         start = time.time()
         oof = np.zeros(y_train.shape)
         fold_maps = []
         for f in range(5):
             tr, va = fold_ids != f, fold_ids == f
-            model = make_model(args.model, param).fit(X_train[tr], y_train[tr])
+            model = make_model(args.model, param, args.jobs).fit(X_train[tr], y_train[tr])
             oof[va] = scores(model, X_train[va])
             fold_maps.append(evaluate(y_train[va], oof[va])[1]["mAP"])
         mean_map = float(np.mean(fold_maps))
@@ -100,7 +103,7 @@ if __name__ == "__main__":
     thr_raw = choose_thresholds(y_train, oof)
     thr_smooth = choose_thresholds(y_train, smooth(oof, train.video))
 
-    model = make_model(args.model, best_param).fit(X_train, y_train)
+    model = make_model(args.model, best_param, args.jobs).fit(X_train, y_train)
     test_scores = scores(model, X_test)
     table_raw, sum_raw = evaluate(y_test, test_scores, thr_raw)
     table_smooth, sum_smooth = evaluate(y_test, smooth(test_scores, test.video), thr_smooth)
