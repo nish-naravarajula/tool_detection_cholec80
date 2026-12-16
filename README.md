@@ -43,7 +43,13 @@ src/
 ├── splits.py
 ├── extract_embeddings.py
 ├── extract_hog.py
-└── evaluate.py
+├── evaluate.py
+├── train_classical.py     # LR, linear SVM, RF with grouped CV
+├── train_rbf.py           # RBF SVM on a 10% frame sample
+├── label_efficiency.py    # LR trained on 2–40 videos
+├── make_figures.py        # summary table + charts
+└── error_analysis.py      # where and why the best model fails
+results/                   # tables, logs, figures (score .npy files are gitignored)
 ```
 
 ## Pipeline
@@ -57,6 +63,13 @@ Run from the project root, in this order:
 | 4. ResNet-18 embeddings | `python src/extract_embeddings.py` | `data/features/resnet18.npy` |
 | 5. HOG + color features | `python src/extract_hog.py` | `data/features/hog_color.npy` |
 | 6. Evaluation self-test | `python src/evaluate.py` | sanity checks for the scorer |
+| 7. Classical models | `python src/train_classical.py --model lr --features resnet18` (models: `lr`, `svm`, `rf`; features: `resnet18`, `hog_color`) | `results/{model}_{features}*` |
+| 8. RBF SVM | `python src/train_rbf.py` | `results/rbf_resnet18*` |
+| 9. Label efficiency | `python src/label_efficiency.py` | `results/label_efficiency*` |
+| 10. Figures | `python src/make_figures.py` | `results/summary.csv`, `model_comparison.png`, `per_tool_ap.png` |
+| 11. Error analysis | `python src/error_analysis.py` | `results/errors_grid.png` + tables |
+
+**Memory note:** linear SVM on HOG needs `--jobs 1` on a 16 GB machine (each parallel worker copies the 6,180-d data).
 
 **Row order rule:** row *i* of every feature file is row *i* of `labels.csv`.
 
@@ -76,20 +89,53 @@ All tool-detection models are scored with `src/evaluate.py`:
 
 Reference floor: random predictions score mAP = 0.174 on the test set.
 
-## Models
-| Task | Models | Status |
+## Results: tool detection (test videos 41–80)
+Test mAP after 5-second smoothing. Hyperparameters chosen by grouped 5-fold CV; thresholds chosen on out-of-fold predictions.
+
+| Model | ResNet-18 | HOG + color |
 |---|---|---|
-| Tool detection | Logistic regression, SVM, random forest | in progress |
-| Tool detection | Fine-tuned ResNet-18 (`feat/cnn-multilabel`) | in progress |
-| Remaining time | Baseline (mean duration − elapsed), polynomial ridge regression, random forest, GRU | planned |
-| Label efficiency | Best models trained on 2, 5, 10, 20, 40 videos | planned |
+| RBF SVM (trained on 10% of frames) | **0.617** | – |
+| Linear SVM | 0.605 | 0.316 |
+| Logistic regression | 0.591 | 0.324 |
+| Random forest | 0.516 | 0.330 |
+| Random guess | 0.174 | 0.174 |
+
+![Model comparison](results/model_comparison.png)
+
+**Per-tool AP (best model):** Hook 0.95, SpecimenBag 0.86, Grasper 0.85, Bipolar 0.50, Clipper 0.48, Irrigator 0.43, Scissors 0.26.
+
+![Per-tool AP](results/per_tool_ap.png)
+
+### Key findings
+- **The features matter more than the model.** Every model roughly doubles its mAP with ResNet features instead of HOG.
+- **A non-linear boundary helps.** The RBF SVM beats every linear model while using only 10% of the training frames.
+- **Rare tools that look like other tools are hardest.** SpecimenBag is rare (6% of frames) but distinctive, so it scores well. Clipper and Scissors are rare *and* look like other thin metal shafts.
+- **The model partly learns the stage of the surgery.** Clipper false alarms happen when Scissors is on screen 13× more often than usual, because clipping and cutting happen together. Irrigator ↔ SpecimenBag shows the same effect at the end of the surgery.
+- **Difficulty varies by surgery.** Per-video mAP ranges from 0.49 to 0.82.
+
+![Worst errors](results/errors_grid.png)
+
+## Label efficiency
+Logistic regression on ResNet features, trained on randomly chosen surgeries (3 repeats each):
+
+| Training videos | 2 | 5 | 10 | 20 | 40 |
+|---|---|---|---|---|---|
+| Test mAP | 0.39 | 0.46 | 0.50 | 0.55 | 0.59 |
+
+![Label efficiency](results/label_efficiency.png)
+
+The curve is still rising at 40 videos, so more labeled surgeries would help. Rare tools gain the most (Clipper 0.10 → 0.43).
+
+## Status
+| Part | Status |
+|---|---|
+| Data pipeline, features, evaluation | done |
+| Classical models + RBF SVM | done |
+| Label efficiency, error analysis | done |
+| Fine-tuned CNN (`feat/cnn-multilabel`) | in progress (Ayushi) |
+| Remaining-time prediction | in progress (Ayushi) |
 
 ## References
 1. Twinanda et al., "EndoNet: A Deep Architecture for Recognition Tasks on Laparoscopic Videos," IEEE TMI, 2017.
 2. Wang et al., "Efficient Surgical Tool Recognition via HMM-Stabilized Deep Learning," arXiv:2404.04992, 2024.
 3. Khan et al., "Surgical Scene Understanding in the Era of Foundation AI Models: A Comprehensive Review," arXiv:2502.14886, 2025.
-
-About the content:
-- It describes only what's actually in main now. The Models table marks the rest "in progress" or "planned", and you update it as you go.
-- Your evaluate.py PR may not be merged yet. If not, merge it first so the README's file list is true.
-- Ayushi's CNN is listed under her branch name. Once she merges, add her files to the structure.
