@@ -6,7 +6,7 @@ import pandas as pd
 from sklearn.linear_model import Ridge
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import StandardScaler, PolynomialFeatures
 
 TOOLS = [
     "Grasper", "Bipolar", "Hook", "Scissors",
@@ -83,6 +83,26 @@ def main(fold):
     frame_mae = val["error"].mean()
     video_mae = val.groupby("video")["error"].mean().mean()
 
+    # Degree-2 polynomial Ridge for nonlinear tool-time interactions
+    poly = make_pipeline(
+        StandardScaler(),
+        PolynomialFeatures(degree=2, include_bias=False),
+        StandardScaler(),
+        Ridge(alpha=10.0)
+    )
+
+    poly.fit(train[features], train["remaining_min"])
+
+    val["poly_predicted"] = np.maximum(
+        poly.predict(val[features]), 0
+    )
+    val["poly_error"] = np.abs(
+        val["remaining_min"] - val["poly_predicted"]
+    )
+
+    poly_frame_mae = val["poly_error"].mean()
+    poly_video_mae = val.groupby("video")["poly_error"].mean().mean()
+
     # Random Forest Regression
     forest = RandomForestRegressor(
         n_estimators=50,
@@ -117,6 +137,9 @@ def main(fold):
     print(f"Ridge frame MAE: {frame_mae:.2f} minutes")
     print(f"Ridge mean per-surgery MAE: {video_mae:.2f} minutes")
 
+    print(f"Polynomial Ridge frame MAE: {poly_frame_mae:.2f} minutes")
+    print(f"Polynomial Ridge mean per-surgery MAE: {poly_video_mae:.2f} minutes")
+
     print(f"Random Forest frame MAE: {forest_frame_mae:.2f} minutes")
     print(f"Random Forest mean per-surgery MAE: {forest_video_mae:.2f} minutes")
 
@@ -126,6 +149,8 @@ def main(fold):
         "baseline_video_mae": baseline_video_mae,
         "ridge_frame_mae": frame_mae,
         "ridge_video_mae": video_mae,
+        "poly_frame_mae": poly_frame_mae,
+        "poly_video_mae": poly_video_mae,
         "forest_frame_mae": forest_frame_mae,
         "forest_video_mae": forest_video_mae,
     }
