@@ -1,0 +1,16 @@
+{
+  "model": "rbf_svm",
+  "features": "resnet18",
+  "every": 10,
+  "train_frames": 8647,
+  "best_param": 10.0,
+  "cv_mAP": 0.564,
+  "test_raw": {
+    "mAP": 0.542,
+    "mean_F1": 0.525
+  },
+  "test_smoothed": {
+    "mAP": 0.617,
+    "mean_F1": 0.584
+  }
+}
