@@ -1,0 +1,14 @@
+{
+  "model": "svm",
+  "features": "hog_color",
+  "best_param": 3e-05,
+  "cv_mAP": 0.33408522740717317,
+  "test_raw": {
+    "mAP": 0.292,
+    "mean_F1": 0.324
+  },
+  "test_smoothed": {
+    "mAP": 0.316,
+    "mean_F1": 0.339
+  }
+}
