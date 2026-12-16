@@ -1,0 +1,14 @@
+{
+  "model": "rf",
+  "features": "resnet18",
+  "best_param": 20,
+  "cv_mAP": 0.4988730902883824,
+  "test_raw": {
+    "mAP": 0.458,
+    "mean_F1": 0.448
+  },
+  "test_smoothed": {
+    "mAP": 0.516,
+    "mean_F1": 0.501
+  }
+}
