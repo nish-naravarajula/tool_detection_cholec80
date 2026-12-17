@@ -132,8 +132,20 @@ The curve is still rising at 40 videos, so more labeled surgeries would help. Ra
 | Data pipeline, features, evaluation | done |
 | Classical models + RBF SVM | done |
 | Label efficiency, error analysis | done |
-| Fine-tuned CNN (`feat/cnn-multilabel`) | in progress (Ayushi) |
-| Remaining-time prediction | in progress (Ayushi) |
+| Fine-tuned CNN (`feat/cnn-multilabel`) | done (Ayushi) |
+| Remaining-time prediction | done (Ayushi) |
+
+## Final CNN and Remaining-Time Results
+
+**CNN:** Weighted, fine-tuned ResNet-18 trained for 2 epochs on 10,000 sampled frames across development surgeries 1-40. Best validation mAP: 0.8361. Held-out test on videos 41-80 (98,194 frames): **raw mAP 0.8081**, mean F1 0.6209. See `results/cnn_final_10000/`.
+
+**CNN evaluation protocol:** Model configuration was selected using validation fold 0 (32 training surgeries and 8 validation surgeries), not five-fold CNN cross-validation. Final training sampled 10,000 frames from all 40 development surgeries. CNN F1 uses a fixed threshold of 0.5; validation-selected thresholds described elsewhere apply to the classical pipeline.
+
+**Classical comparison:** RBF SVM raw test mAP 0.542; temporally smoothed test mAP 0.617. Compare the raw score with the CNN raw score.
+
+**Remaining time:** GRU trained on causal sequences of raw RBF SVM tool scores and elapsed time, not CNN predictions. Held-out frame MAE: **12.1496 minutes**; per-surgery MAE: **10.4842 minutes**. Early/middle/late frame MAE: 18.10 / 13.15 / 5.18 minutes. See `results/remaining_time_gru_heldout.csv` and `results/remaining_time_gru_stages_heldout.csv`.
+
+The GRU fold scores are exploratory because upstream classifier training was not fully nested. Model checkpoints and raw prediction arrays are not tracked in Git.
 
 ## References
 1. Twinanda et al., "EndoNet: A Deep Architecture for Recognition Tasks on Laparoscopic Videos," IEEE TMI, 2017.
