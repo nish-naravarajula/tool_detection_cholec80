@@ -1,0 +1,9 @@
+{
+  "checkpoint": "results/cnn_final_10000/final_model.pt",
+  "checkpoint_epoch": 2,
+  "test_surgeries": 40,
+  "test_frames": 98194,
+  "mAP": 0.8080855479165415,
+  "mean_F1": 0.6209042144991361,
+  "classification_threshold": 0.5
+}

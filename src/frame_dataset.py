@@ -28,8 +28,8 @@ class Cholec80FrameDataset(Dataset):
         split="train",
         transform=None,
     ):
-        if split not in ("train", "val"):
-            raise ValueError("split must be 'train' or 'val'")
+        if split not in ("train", "val", "train_full", "test"):
+            raise ValueError("Invalid dataset split")
         if validation_fold not in range(5):
             raise ValueError("validation_fold must be 0, 1, 2, 3, or 4")
 
@@ -45,9 +45,23 @@ class Cholec80FrameDataset(Dataset):
         if labels[["video", "second"]].duplicated().any():
             raise ValueError("Duplicate video/second pairs found in labels")
 
-        # Inner join excludes test surgeries 41-80 from cross-validation.
-        rows = labels.merge(folds[["video", "fold"]], on="video", how="inner", validate="many_to_one")
-        rows = rows[(rows["fold"] == validation_fold) if split == "val" else (rows["fold"] != validation_fold)]
+        # Only videos 1-40 are eligible for training.
+        if not set(folds["video"]).issubset(set(range(1, 41))):
+            raise ValueError("CV folds may only contain development videos 1-40")
+
+        if split == "test":
+            rows = labels[labels["video"].between(41, 80)].copy()
+        else:
+            rows = labels.merge(
+                folds[["video", "fold"]],
+                on="video",
+                how="inner",
+                validate="many_to_one",
+            )
+            if split == "train":
+                rows = rows[rows["fold"] != validation_fold]
+            elif split == "val":
+                rows = rows[rows["fold"] == validation_fold]
 
         frames_dir = Path(frames_dir)
         self.transform = transform if transform is not None else get_image_transform()

@@ -1,0 +1,30 @@
+{
+  "fold": 0,
+  "seed": 42,
+  "freeze_backbone": false,
+  "training_frames": 2000,
+  "validation_frames": 500,
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5852156537771225,
+      "val_loss": 0.4519673688411713,
+      "val_mAP": 0.3609645614464153,
+      "val_mean_F1": 0.28676629527149616
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.3402660456299782,
+      "val_loss": 0.32363724994659426,
+      "val_mAP": 0.45882805575308694,
+      "val_mean_F1": 0.24685832299268487
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.23816275072097778,
+      "val_loss": 0.27273717856407165,
+      "val_mAP": 0.525741340299858,
+      "val_mean_F1": 0.2653561555322445
+    }
+  ]
+}

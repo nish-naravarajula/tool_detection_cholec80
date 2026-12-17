@@ -1,0 +1,27 @@
+{
+  "mode": "final_training",
+  "training_frames": 10000,
+  "training_surgeries": 40,
+  "seed": 42,
+  "lr": 0.0001,
+  "batch_size": 8,
+  "positive_class_weights": [
+    1.0,
+    19.53388023376465,
+    1.0,
+    20.0,
+    20.0,
+    15.103059768676758,
+    14.479876518249512
+  ],
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_loss": 0.45252511200904844
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.23383200458586215
+    }
+  ]
+}

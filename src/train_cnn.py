@@ -43,14 +43,27 @@ def limit_samples(dataset, count, seed):
     return Subset(dataset, indices)
 
 
-def train_one_epoch(model, loader, optimizer, device, freeze_backbone=False):
+def compute_pos_weight(dataset):
+    """Compute capped positive-label weights from training examples only."""
+    base = dataset.dataset if isinstance(dataset, Subset) else dataset
+    indices = dataset.indices if isinstance(dataset, Subset) else range(len(base))
+    targets = torch.stack([base.samples[int(i)][1] for i in indices])
+    positives = targets.sum(dim=0)
+    negatives = len(indices) - positives
+    weights = (negatives / positives.clamp_min(1)).clamp(1.0, 20.0)
+    return torch.where(positives > 0, weights, torch.ones_like(weights))
+
+
+def train_one_epoch(model, loader, optimizer, device, freeze_backbone=False, pos_weight=None):
     model.train()
 
     if freeze_backbone:
         model.eval()
         model.fc.train()
 
-    criterion = nn.BCEWithLogitsLoss()
+    criterion = nn.BCEWithLogitsLoss(
+        pos_weight=pos_weight.to(device) if pos_weight is not None else None
+    )
     running_loss = 0.0
     samples = 0
 
@@ -124,6 +137,7 @@ def main():
     parser.add_argument("--max-val-samples", type=int, default=None)
 
     parser.add_argument("--freeze-backbone", action="store_true")
+    parser.add_argument("--class-weighting", action="store_true")
     parser.add_argument("--device", choices=["auto", "cpu", "mps", "cuda"], default="auto")
 
     parser.add_argument("--num-workers", type=int, default=0)
@@ -163,6 +177,10 @@ def main():
     print(f"Training frames: {len(train_dataset)}")
     print(f"Validation frames: {len(val_dataset)}")
 
+    pos_weight = compute_pos_weight(train_dataset) if args.class_weighting else None
+    if pos_weight is not None:
+        print("Positive-class weights:", pos_weight.tolist())
+
     train_loader = DataLoader(
         train_dataset,
         batch_size=args.batch_size,
@@ -201,7 +219,8 @@ def main():
 
     for epoch in range(1, args.epochs + 1):
         train_loss = train_one_epoch(
-            model, train_loader, optimizer, device, args.freeze_backbone
+            model, train_loader, optimizer, device,
+            args.freeze_backbone, pos_weight=pos_weight
         )
 
         val_loss, table, metrics = validate(
@@ -232,6 +251,10 @@ def main():
                 "fold": args.validation_fold,
                 "seed": args.seed,
                 "freeze_backbone": args.freeze_backbone,
+                "class_weighting": args.class_weighting,
+                "positive_class_weights": (
+                    pos_weight.tolist() if pos_weight is not None else None
+                ),
                 "training_frames": len(train_dataset),
                 "validation_frames": len(val_dataset),
                 "epochs": history,
