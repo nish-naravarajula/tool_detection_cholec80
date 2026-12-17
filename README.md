@@ -48,7 +48,12 @@ src/
 ├── train_rbf.py           # RBF SVM on a 10% frame sample
 ├── label_efficiency.py    # LR trained on 2–40 videos
 ├── make_figures.py        # summary table + charts
-└── error_analysis.py      # where and why the best model fails
+├── plot_hparams.py        # CV mAP across each hyperparameter grid
+├── error_analysis.py      # where and why the best model fails
+├── cnn_model.py, frame_dataset.py, image_transforms.py   # CNN building blocks
+├── train_cnn.py, train_cnn_final.py, evaluate_cnn_test.py # CNN training + held-out test
+└── remaining_time_baseline.py, remaining_time_regression.py, remaining_time_gru.py
+tests/                     # unit tests for the CNN and GRU pipelines
 results/                   # tables, logs, figures (score .npy files are gitignored)
 ```
 
@@ -68,6 +73,7 @@ Run from the project root, in this order:
 | 9. Label efficiency | `python src/label_efficiency.py` | `results/label_efficiency*` |
 | 10. Figures | `python src/make_figures.py` | `results/summary.csv`, `model_comparison.png`, `per_tool_ap.png` |
 | 11. Error analysis | `python src/error_analysis.py` | `results/errors_grid.png` + tables |
+| 12. Hyperparameter plot | `python src/plot_hparams.py` | `results/hparam_cv.png` |
 
 **Memory note:** linear SVM on HOG needs `--jobs 1` on a 16 GB machine (each parallel worker copies the 6,180-d data).
 
@@ -100,14 +106,20 @@ Test mAP after 5-second smoothing. Hyperparameters chosen by grouped 5-fold CV; 
 | Random forest | 0.516 | 0.330 |
 | Random guess | 0.174 | 0.174 |
 
+The fine-tuned CNN (raw frames) reaches **0.808 raw test mAP**, against 0.542 raw for the RBF SVM; it was not smoothed, so compare raw with raw (details below).
+
 ![Model comparison](results/model_comparison.png)
+
+**Hyperparameters:** CV mAP is flat near each optimum. On ResNet features LR stays within 0.014 of its best over C = 1e-4 to 1, which is smaller than the fold-to-fold spread. HOG needs strong regularisation (best C = 3e-5). The RBF SVM levels off from C = 10. Depth moves the forest by under 0.01.
+
+![Hyperparameter CV curves](results/hparam_cv.png)
 
 **Per-tool AP (best model):** Hook 0.95, SpecimenBag 0.86, Grasper 0.85, Bipolar 0.50, Clipper 0.48, Irrigator 0.43, Scissors 0.26.
 
 ![Per-tool AP](results/per_tool_ap.png)
 
 ### Key findings
-- **The features matter more than the model.** Every model roughly doubles its mAP with ResNet features instead of HOG.
+- **The features matter more than the model.** Switching from HOG to ResNet features improves each classical model by 0.19–0.29 smoothed mAP (56–91% relative). The RBF SVM was run on ResNet features only.
 - **A non-linear boundary helps.** The RBF SVM beats every linear model while using only 10% of the training frames.
 - **Rare tools that look like other tools are hardest.** SpecimenBag is rare (6% of frames) but distinctive, so it scores well. Clipper and Scissors are rare *and* look like other thin metal shafts.
 - **The model partly learns the stage of the surgery.** Clipper false alarms happen when Scissors is on screen 13× more often than usual, because clipping and cutting happen together. Irrigator ↔ SpecimenBag shows the same effect at the end of the surgery.
@@ -116,7 +128,7 @@ Test mAP after 5-second smoothing. Hyperparameters chosen by grouped 5-fold CV; 
 ![Worst errors](results/errors_grid.png)
 
 ## Label efficiency
-Logistic regression on ResNet features, trained on randomly chosen surgeries (3 repeats each):
+Logistic regression on ResNet features, trained on randomly chosen surgeries (3 random draws per size; 1 at 40, where all videos are used):
 
 | Training videos | 2 | 5 | 10 | 20 | 40 |
 |---|---|---|---|---|---|
@@ -130,10 +142,10 @@ The curve is still rising at 40 videos, so more labeled surgeries would help. Ra
 | Part | Status |
 |---|---|
 | Data pipeline, features, evaluation | done |
-| Classical models + RBF SVM | done |
+| Classical models + RBF SVM, hyperparameter study | done |
 | Label efficiency, error analysis | done |
-| Fine-tuned CNN (`feat/cnn-multilabel`) | done (Ayushi) |
-| Remaining-time prediction | done (Ayushi) |
+| Fine-tuned CNN | done (Ayushi) |
+| Remaining-time prediction (baseline, Ridge, polynomial Ridge, RF, GRU) | done (Ayushi) |
 
 ## Final CNN and Remaining-Time Results
 
@@ -144,6 +156,8 @@ The curve is still rising at 40 videos, so more labeled surgeries would help. Ra
 **Classical comparison:** RBF SVM raw test mAP 0.542; temporally smoothed test mAP 0.617. Compare the raw score with the CNN raw score.
 
 **Remaining time:** GRU trained on causal sequences of raw RBF SVM tool scores and elapsed time, not CNN predictions. Held-out frame MAE: **12.1496 minutes**; per-surgery MAE: **10.4842 minutes**. Early/middle/late frame MAE: 18.10 / 13.15 / 5.18 minutes. See `results/remaining_time_gru_heldout.csv` and `results/remaining_time_gru_stages_heldout.csv`.
+
+All regressors on the held-out surgeries with RBF SVM tool scores (frame MAE / per-surgery MAE, minutes): mean-duration baseline 13.85 / 11.76, Ridge 13.48 / 11.35, polynomial Ridge 14.72 / 12.67, random forest 13.04 / 11.44, GRU **12.15 / 10.48**. Regressor hyperparameters were fixed, not tuned.
 
 The GRU fold scores are exploratory because upstream classifier training was not fully nested. Model checkpoints and raw prediction arrays are not tracked in Git.
 
