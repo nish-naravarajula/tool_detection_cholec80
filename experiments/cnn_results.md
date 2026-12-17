@@ -1,6 +1,8 @@
 
 # CNN Experiment Results
 
+> **Note:** The experiments below are preliminary. The final weighted ResNet-18 achieved 0.8361 validation mAP and 0.8081 raw held-out test mAP on 98,194 frames. See README.md and results/cnn_final_10000/ for final results. The preliminary experiments used different learning rates, so they do not isolate the effect of fine-tuning.
+
 Model: ImageNet-pretrained ResNet-18
 Dataset: Cholec80
 Validation fold: 0
