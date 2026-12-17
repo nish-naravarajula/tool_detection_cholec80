@@ -74,6 +74,7 @@ Run from the project root, in this order:
 | 10. Figures | `python src/make_figures.py` | `results/summary.csv`, `model_comparison.png`, `per_tool_ap.png` |
 | 11. Error analysis | `python src/error_analysis.py` | `results/errors_grid.png` + tables |
 | 12. Hyperparameter plot | `python src/plot_hparams.py` | `results/hparam_cv.png` |
+| 12b. Error grid (4 hardest tools, used in the report) | `python src/errors_grid_hard.py` | `results/errors_grid_hard.png` |
 | 13. Regressor sweep | `python src/remaining_time_sweep.py` | `results/remaining_time_sweep*.csv`, tuned-forest test result |
 
 **Memory note:** linear SVM on HOG needs `--jobs 1` on a 16 GB machine (each parallel worker copies the 6,180-d data).
