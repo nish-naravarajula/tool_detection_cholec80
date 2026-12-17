@@ -74,6 +74,7 @@ Run from the project root, in this order:
 | 10. Figures | `python src/make_figures.py` | `results/summary.csv`, `model_comparison.png`, `per_tool_ap.png` |
 | 11. Error analysis | `python src/error_analysis.py` | `results/errors_grid.png` + tables |
 | 12. Hyperparameter plot | `python src/plot_hparams.py` | `results/hparam_cv.png` |
+| 13. Regressor sweep | `python src/remaining_time_sweep.py` | `results/remaining_time_sweep*.csv`, tuned-forest test result |
 
 **Memory note:** linear SVM on HOG needs `--jobs 1` on a 16 GB machine (each parallel worker copies the 6,180-d data).
 
@@ -157,7 +158,9 @@ The curve is still rising at 40 videos, so more labeled surgeries would help. Ra
 
 **Remaining time:** GRU trained on causal sequences of raw RBF SVM tool scores and elapsed time, not CNN predictions. Held-out frame MAE: **12.1496 minutes**; per-surgery MAE: **10.4842 minutes**. Early/middle/late frame MAE: 18.10 / 13.15 / 5.18 minutes. See `results/remaining_time_gru_heldout.csv` and `results/remaining_time_gru_stages_heldout.csv`.
 
-All regressors on the held-out surgeries with RBF SVM tool scores (frame MAE / per-surgery MAE, minutes): mean-duration baseline 13.85 / 11.76, Ridge 13.48 / 11.35, polynomial Ridge 14.72 / 12.67, random forest 13.04 / 11.44, GRU **12.15 / 10.48**. Regressor hyperparameters were fixed, not tuned.
+All regressors on the held-out surgeries with RBF SVM tool scores (frame MAE / per-surgery MAE, minutes): mean-duration baseline 13.85 / 11.76, Ridge 13.48 / 11.35, polynomial Ridge 14.72 / 12.67, random forest 13.04 / 11.44, GRU **12.15 / 10.48**.
+
+**Regressor tuning** (5-fold CV, true labels, `src/remaining_time_sweep.py`): Ridge is insensitive to α (CV MAE 12.22–12.27 for α = 0.1–1000). Polynomial Ridge is worse at every α. Shallow forests generalise best: depth 2 gives 9.50 CV MAE vs 11.32 at depth 12. On the test surgeries the depth-2 forest gives 12.61 / 11.04, still behind the GRU. The GRU's hyperparameters were fixed.
 
 The GRU fold scores are exploratory because upstream classifier training was not fully nested. Model checkpoints and raw prediction arrays are not tracked in Git.
 
