@@ -76,7 +76,14 @@ def main():
         default="validation"
     )
     parser.add_argument("--fold", type=int, choices=range(5), default=0)
+    parser.add_argument(
+        "--stage-analysis", action="store_true",
+        help="Save early/middle/late MAE without overwriting original results"
+    )
     args = parser.parse_args()
+
+    if args.stage_analysis and args.evaluation != "test":
+        parser.error("--stage-analysis requires --evaluation test")
 
     if min(args.epochs, args.stride, args.window) <= 0:
         parser.error("epochs, stride, and window must be positive")
@@ -220,6 +227,49 @@ def main():
 
     print(f"GRU {args.evaluation} frame MAE: {frame_mae:.2f} minutes")
     print(f"GRU {args.evaluation} per-surgery MAE: {video_mae:.2f} minutes")
+
+    if args.stage_analysis:
+        if len(errors) != len(test) or not np.array_equal(
+            video_ids, test["video"].to_numpy()
+        ):
+            raise RuntimeError("Prediction and frame ordering mismatch")
+
+        elapsed = test["elapsed_min"].to_numpy()
+        duration = elapsed + test["remaining_min"].to_numpy()
+        if np.any(duration <= 0):
+            raise RuntimeError("Invalid surgery duration")
+
+        progress = elapsed / duration
+        stage_ids = np.minimum((progress * 3).astype(int), 2)
+
+        rows = []
+        for stage_id, stage in enumerate(("early", "middle", "late")):
+            mask = stage_ids == stage_id
+            if not mask.any():
+                raise RuntimeError(f"No frames found for {stage} stage")
+
+            per_video = pd.Series(
+                errors[mask]
+            ).groupby(video_ids[mask]).mean()
+
+            rows.append({
+                "stage": stage,
+                "frames": int(mask.sum()),
+                "surgeries": int(len(per_video)),
+                "frame_mae_min": float(errors[mask].mean()),
+                "video_mae_min": float(per_video.mean()),
+            })
+
+        Path("results").mkdir(exist_ok=True)
+        output = Path("results/remaining_time_gru_stages_heldout.csv")
+        table = pd.DataFrame(rows)
+        table.to_csv(output, index=False)
+
+        print("\\nGRU held-out surgery-stage analysis:")
+        print(table.to_string(index=False))
+        print(f"Stage analysis saved to {output}")
+        print("Original held-out summary was not overwritten.")
+        return
 
     Path("results").mkdir(exist_ok=True)
     output = (
