@@ -1,0 +1,2 @@
+fold,baseline_frame_mae,baseline_video_mae,ridge_frame_mae,ridge_video_mae,poly_frame_mae,poly_video_mae,forest_frame_mae,forest_video_mae
+test,13.850813355873745,11.758573858328365,13.47875995477296,11.351304923772606,14.71997967478497,12.672060141169073,13.042034942877775,11.443577377728346

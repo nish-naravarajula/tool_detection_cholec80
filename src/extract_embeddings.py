@@ -10,7 +10,7 @@ from torchvision.models import resnet18, ResNet18_Weights
 
 DATA_DIR = Path("data")
 OUT = DATA_DIR / "features" / "resnet18.npy"
-BATCH_SIZE = 256
+BATCH_SIZE = 32
 
 TRANSFORM = transforms.Compose([
     transforms.ToTensor(),
@@ -34,7 +34,7 @@ class FrameDataset(Dataset):
 
 
 if __name__ == "__main__":
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = ("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
     print("device:", device)
 
     labels = pd.read_csv(DATA_DIR / "labels.csv")
@@ -44,7 +44,7 @@ if __name__ == "__main__":
     model = model.to(device).eval()
 
     loader = DataLoader(FrameDataset(labels), batch_size=BATCH_SIZE,
-                        shuffle=False, num_workers=4)
+                        shuffle=False, num_workers=0)
 
     chunks = []
     with torch.no_grad():

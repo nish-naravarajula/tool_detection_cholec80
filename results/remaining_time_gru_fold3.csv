@@ -1,0 +1,2 @@
+model,evaluation,fold,frame_mae,video_mae,epochs,train_stride,window
+gru,validation,3,7.709652900695801,7.8296674308784695,12,20,120

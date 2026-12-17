@@ -14,7 +14,7 @@ TOOLS = [
 ]
 
 
-def main(fold):
+def main(fold, source="annotations"):
     print(f"\n--- Fold {fold} ---", flush=True)
 
     labels = pd.read_csv("data/labels.csv")
@@ -23,6 +23,20 @@ def main(fold):
     labels = labels.sort_values(
         ["video", "second"]
     ).reset_index(drop=True)
+
+    if source == "rbf":
+        tool_cols = [f"score_{name}" for name in TOOLS]
+        for subset, filename in [
+            ("train", "results/rbf_resnet18_oof.npy"),
+            ("test", "results/rbf_resnet18_test_scores.npy"),
+        ]:
+            mask = labels["split"] == subset
+            scores = np.load(filename, allow_pickle=False)
+            assert scores.shape == (int(mask.sum()), len(TOOLS))
+            assert np.isfinite(scores).all()
+            labels.loc[mask, tool_cols] = scores
+    else:
+        tool_cols = TOOLS
 
     # Estimate total duration using the last annotated second
     durations = labels.groupby("video")["second"].max() + 1
@@ -35,19 +49,25 @@ def main(fold):
     # Calculate tool usage using only current and earlier frames
     frame_counts = labels.groupby("video").cumcount() + 1
 
-    for tool in TOOLS:
+    for tool in tool_cols:
         labels[f"{tool}_history"] = (
             labels.groupby("video")[tool].cumsum() / frame_counts
         )
 
     features = (
-        ["elapsed_min"] + TOOLS +
-        [f"{tool}_history" for tool in TOOLS]
+        ["elapsed_min"] + tool_cols +
+        [f"{tool}_history" for tool in tool_cols]
     )
 
     # Split by surgery to prevent train/validation overlap
-    train_videos = folds[folds["fold"] != fold]["video"]
-    val_videos = folds[folds["fold"] == fold]["video"]
+    if fold == "test":
+        train_videos = labels.loc[labels["split"] == "train", "video"].unique()
+        val_videos = labels.loc[labels["split"] == "test", "video"].unique()
+        assert len(train_videos) == len(val_videos) == 40
+        assert set(train_videos).isdisjoint(val_videos)
+    else:
+        train_videos = folds[folds["fold"] != fold]["video"]
+        val_videos = folds[folds["fold"] == fold]["video"]
 
     train = labels[labels["video"].isin(train_videos)]
     val = labels[labels["video"].isin(val_videos)].copy()
@@ -159,15 +179,37 @@ def main(fold):
 if __name__ == "__main__":
     from pathlib import Path
 
-    results = pd.DataFrame([
-        main(fold) for fold in range(5)
-    ])
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--tools",
+        choices=["annotations", "rbf"],
+        default="annotations"
+    )
+    parser.add_argument("--held-out", action="store_true")
+    args = parser.parse_args()
 
-    print("\n--- 5-Fold Average ---")
-    print(results.drop(columns="fold").mean().round(2))
+    if args.tools == "rbf" and not args.held_out:
+        parser.error(
+            "RBF predictions are not safe for this 5-fold evaluation. "
+            "Use --held-out instead."
+        )
+
+    if args.held_out:
+        results = pd.DataFrame([main("test", args.tools)])
+        output = "results/remaining_time_" + args.tools + "_heldout.csv"
+        print("\n--- Held-out Test Results ---")
+        print(results.to_string(index=False))
+    else:
+        results = pd.DataFrame([
+            main(fold, args.tools) for fold in range(5)
+        ])
+        output = (
+            "results/remaining_time_rbf_cv.csv"
+            if args.tools == "rbf" else "results/remaining_time_cv.csv"
+        )
+        print("\n--- 5-Fold Average ---")
+        print(results.drop(columns="fold").mean().round(2))
 
     Path("results").mkdir(exist_ok=True)
-    results.to_csv(
-        "results/remaining_time_cv.csv",
-        index=False
-    )
+    results.to_csv(output, index=False)
